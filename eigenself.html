@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>eigenself</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;1,300&family=Cormorant+Garamond:ital,wght@0,300;1,300&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --bg: #f4f0e8; --ink: #383b3e; --mid: #8a8880; --faint: #d8d6d0; }
+  html, body { background: var(--bg); color: var(--ink); font-family: 'DM Mono', monospace; min-height: 100vh; }
+
+  /* ── Input screen ── */
+  #inputScreen {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 2rem; gap: 2rem;
+  }
+  .header-label { font-family: 'Cormorant Garamond', serif; font-size: 0.9rem; font-style: italic; color: var(--mid); letter-spacing: 0.06em; }
+  .name-input {
+    width: 100%; max-width: 400px; background: transparent; border: none;
+    border-bottom: 1px solid var(--ink); outline: none;
+    font-family: 'Cormorant Garamond', serif; font-size: 2.4rem; font-style: italic;
+    color: var(--ink); letter-spacing: 0.02em; padding-bottom: 0.3rem; text-align: center;
+  }
+  .name-input::placeholder { color: var(--faint); }
+  .run-btn {
+    background: none; border: 1px solid var(--ink); color: var(--ink);
+    font-family: 'DM Mono', monospace; font-size: 0.65rem; letter-spacing: 0.12em;
+    padding: 0.4rem 2rem; cursor: pointer; transition: background 0.15s, color 0.15s;
+  }
+  .run-btn:hover { background: var(--ink); color: var(--bg); }
+
+  /* ── Loading screen ── */
+  #loadingScreen {
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; gap: 2rem; padding: 2rem;
+  }
+  .loading-name { font-family: 'Cormorant Garamond', serif; font-size: 2rem; font-style: italic; color: var(--ink); letter-spacing: 0.02em; }
+  .loading-label { font-size: 0.6rem; color: var(--mid); letter-spacing: 0.1em; }
+  .progress-bar-wrap { width: 280px; height: 1px; background: var(--faint); position: relative; }
+  .progress-bar { height: 1px; background: var(--ink); width: 0%; transition: width 0.1s; }
+  .progress-text { font-size: 0.58rem; color: var(--mid); letter-spacing: 0.08em; }
+
+  /* ── View screen ── */
+  #viewScreen { display: none; flex-direction: column; align-items: center; min-height: 100vh; padding: 2rem; }
+
+  /* top bar */
+  .topbar {
+    width: 100%; max-width: 680px; display: flex; align-items: center;
+    justify-content: space-between; margin-bottom: 2.5rem;
+  }
+  .topbar-name { font-family: 'Cormorant Garamond', serif; font-size: 1rem; font-style: italic; color: var(--ink); }
+  .topbar-right { display: flex; align-items: center; gap: 1.2rem; }
+  .view-toggle { display: flex; gap: 0; border: 1px solid var(--faint); }
+  .view-btn {
+    background: none; border: none; color: var(--mid); font-family: 'DM Mono', monospace;
+    font-size: 0.58rem; letter-spacing: 0.1em; padding: 0.25rem 0.6rem; cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+  }
+  .view-btn.active { background: var(--ink); color: var(--bg); }
+  .back-btn {
+    background: none; border: none; color: var(--mid); font-family: 'DM Mono', monospace;
+    font-size: 0.58rem; letter-spacing: 0.1em; cursor: pointer; padding: 0;
+  }
+  .back-btn:hover { color: var(--ink); }
+
+  /* gallery */
+  #galleryView {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 1.5rem; width: 100%; max-width: 680px;
+  }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; cursor: pointer; }
+  .cell canvas { width: 100%; aspect-ratio: 1/1; display: block; transition: opacity 0.15s; }
+  .cell:hover canvas { opacity: 0.8; }
+  .cell-label { font-size: 0.58rem; color: var(--mid); letter-spacing: 0.08em; }
+
+  /* carousel */
+  #carouselView {
+    display: none; flex-direction: column; align-items: center;
+    gap: 1.5rem; width: 100%; max-width: 520px;
+  }
+  .carousel-canvas-wrap { width: 100%; aspect-ratio: 1/1; }
+  .carousel-canvas-wrap canvas { width: 100%; height: 100%; display: block; }
+  .carousel-nav { display: flex; align-items: center; gap: 2rem; }
+  .nav-btn {
+    background: none; border: none; color: var(--mid); font-family: 'DM Mono', monospace;
+    font-size: 0.65rem; letter-spacing: 0.1em; cursor: pointer; padding: 0.3rem 0.6rem;
+    border: 1px solid var(--faint); transition: border-color 0.15s, color 0.15s;
+  }
+  .nav-btn:hover { border-color: var(--ink); color: var(--ink); }
+  .nav-btn:disabled { color: var(--faint); border-color: var(--faint); cursor: default; }
+  .carousel-label { font-size: 0.62rem; color: var(--mid); letter-spacing: 0.1em; min-width: 6rem; text-align: center; }
+
+  /* contrast row */
+  .contrast-row { display: flex; align-items: center; gap: 0.8rem; width: 100%; max-width: 400px; margin-top: 1.5rem; }
+  .contrast-label { font-size: 0.6rem; color: var(--mid); letter-spacing: 0.08em; white-space: nowrap; }
+  .contrast-val { font-size: 0.6rem; color: var(--ink); letter-spacing: 0.06em; min-width: 2rem; text-align: right; }
+  input[type=range] { flex: 1; -webkit-appearance: none; appearance: none; height: 1px; background: var(--faint); outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); cursor: pointer; }
+</style>
+</head>
+<body>
+
+<!-- Input -->
+<div id="inputScreen">
+  <div class="header-label">eigenself</div>
+  <input type="text" class="name-input" id="nameInput" placeholder="your name" autocomplete="off" spellcheck="false" />
+  <button class="run-btn" id="runBtn" onclick="handleRun()">generate</button>
+</div>
+
+<!-- Loading -->
+<div id="loadingScreen">
+  <div class="loading-name" id="loadingName"></div>
+  <div class="loading-label">computing eigenself</div>
+  <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar"></div></div>
+  <div class="progress-text" id="progressText">depth 2 / 23</div>
+</div>
+
+<!-- View -->
+<div id="viewScreen">
+  <div class="topbar">
+    <div class="topbar-name" id="topbarName"></div>
+    <div class="topbar-right">
+      <div class="view-toggle">
+        <button class="view-btn active" id="btnGallery" onclick="setView('gallery')">gallery</button>
+        <button class="view-btn" id="btnCarousel" onclick="setView('carousel')">carousel</button>
+      </div>
+      <button class="back-btn" onclick="goBack()">← back</button>
+    </div>
+  </div>
+
+  <!-- Gallery -->
+  <div id="galleryView"></div>
+
+  <!-- Carousel -->
+  <div id="carouselView">
+    <div class="carousel-canvas-wrap">
+      <canvas id="carouselCanvas" width="400" height="400"></canvas>
+    </div>
+    <div class="carousel-nav">
+      <button class="nav-btn" id="prevBtn" onclick="carouselStep(-1)">← prev</button>
+      <span class="carousel-label" id="carouselLabel">depth 2</span>
+      <button class="nav-btn" id="nextBtn" onclick="carouselStep(1)">next →</button>
+    </div>
+  </div>
+
+  <div class="contrast-row">
+    <span class="contrast-label">contrast →</span>
+    <input type="range" id="gammaSlider" min="0" max="100" step="1" value="50" oninput="onGamma(this.value)">
+    <span class="contrast-val" id="gammaVal">50</span>
+  </div>
+</div>
+
+<script>
+// ── RNG ───────────────────────────────────────────────────────────────────────
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s |= 0; s = s + 0x6D2B79F5 | 0;
+    let t = Math.imul(s ^ s >>> 15, 1 | s);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function strToSeed(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+// ── Conradi params ────────────────────────────────────────────────────────────
+const POPULATION = [[0,0],[0,-1],[0,1],[1,0],[0.5,0],[-1,0],[-0.5,0],[0,0.5],[0,-0.5]];
+const POP_SIZE = POPULATION.length;
+const MDIM = 5, R = 20, N_SAMPLES = 500000, CHUNK = 5000;
+const DEPTHS = Array.from({length:22}, (_,i) => i+2);
+
+// ── Skeleton ──────────────────────────────────────────────────────────────────
+function buildSkeleton(name) {
+  const rng = makeRng(strToSeed(name.trim().toLowerCase()));
+  const matRe = new Float64Array(MDIM*MDIM), matIm = new Float64Array(MDIM*MDIM);
+  for (let i=0;i<MDIM*MDIM;i++){
+    const p=Math.floor(rng()*POP_SIZE);
+    matRe[i]=POPULATION[p][0]; matIm[i]=POPULATION[p][1];
+  }
+  const order=Array.from({length:MDIM*MDIM},(_,i)=>i);
+  for (let i=order.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  return {matRe,matIm,sweptIdx:order.slice(0,23)};
+}
+
+// ── Projection plane ──────────────────────────────────────────────────────────
+function buildProjectionPlane(name, d) {
+  const rng = makeRng(strToSeed(name.trim().toLowerCase()) ^ 0xc0ffee42);
+  const gauss = () => {
+    const u1=rng()+1e-15, u2=rng();
+    return Math.sqrt(-2*Math.log(u1))*Math.cos(2*Math.PI*u2);
+  };
+  const v1=new Float64Array(d), v2raw=new Float64Array(d);
+  for (let i=0;i<d;i++) v1[i]=gauss();
+  for (let i=0;i<d;i++) v2raw[i]=gauss();
+  let n1=0; for (let i=0;i<d;i++) n1+=v1[i]**2; n1=Math.sqrt(n1);
+  for (let i=0;i<d;i++) v1[i]/=n1;
+  let dot=0; for (let i=0;i<d;i++) dot+=v2raw[i]*v1[i];
+  const v2=new Float64Array(d);
+  for (let i=0;i<d;i++) v2[i]=v2raw[i]-dot*v1[i];
+  let n2=0; for (let i=0;i<d;i++) n2+=v2[i]**2; n2=Math.sqrt(n2);
+  if (n2<1e-10){v2[0]=-v1[1];v2[1]=v1[0];n2=Math.sqrt(v2[0]**2+v2[1]**2);}
+  for (let i=0;i<d;i++) v2[i]/=n2;
+  return {u1:v1,u2:v2};
+}
+
+// ── Char poly + roots ─────────────────────────────────────────────────────────
+function charPoly5(Re,Im){
+  const n=5; let MRe=Re.slice(),MIm=Im.slice();
+  const c=Array.from({length:n},()=>[0,0]);
+  for (let k=1;k<=n;k++){
+    let tRe=0,tIm=0;
+    for (let i=0;i<n;i++){tRe+=MRe[i*n+i];tIm+=MIm[i*n+i];}
+    c[n-k][0]=-tRe/k;c[n-k][1]=-tIm/k;
+    if(k===n)break;
+    const BRe=MRe.slice(),BIm=MIm.slice();
+    for (let i=0;i<n;i++){BRe[i*n+i]+=c[n-k][0];BIm[i*n+i]+=c[n-k][1];}
+    const NRe=new Float64Array(n*n),NIm=new Float64Array(n*n);
+    for (let i=0;i<n;i++) for (let j=0;j<n;j++){
+      let re=0,im=0;
+      for (let l=0;l<n;l++){re+=Re[i*n+l]*BRe[l*n+j]-Im[i*n+l]*BIm[l*n+j];im+=Re[i*n+l]*BIm[l*n+j]+Im[i*n+l]*BRe[l*n+j];}
+      NRe[i*n+j]=re;NIm[i*n+j]=im;
+    }
+    MRe=NRe;MIm=NIm;
+  }
+  return c;
+}
+function evalPoly(c,n,zRe,zIm){
+  let re=1,im=0;
+  for (let k=n-1;k>=0;k--){const nr=re*zRe-im*zIm+c[k][0],ni=re*zIm+im*zRe+c[k][1];re=nr;im=ni;}
+  return [re,im];
+}
+function aberthEhrlich(c,n){
+  const mag=Math.pow(Math.sqrt(c[0][0]**2+c[0][1]**2)+1e-10,1/n)+1;
+  const zRe=new Float64Array(n),zIm=new Float64Array(n);
+  for (let k=0;k<n;k++){const th=2*Math.PI*k/n+0.37;zRe[k]=mag*Math.cos(th);zIm[k]=mag*Math.sin(th);}
+  for (let iter=0;iter<15;iter++){
+    let ms=0;
+    for (let i=0;i<n;i++){
+      const [pRe,pIm]=evalPoly(c,n,zRe[i],zIm[i]);
+      let dpRe=n,dpIm=0;
+      for (let k=n-1;k>=1;k--){const nr=dpRe*zRe[i]-dpIm*zIm[i]+k*c[k][0],ni=dpRe*zIm[i]+dpIm*zRe[i]+k*c[k][1];dpRe=nr;dpIm=ni;}
+      const dp2=dpRe**2+dpIm**2; if(dp2<1e-28)continue;
+      const rRe=(pRe*dpRe+pIm*dpIm)/dp2,rIm=(pIm*dpRe-pRe*dpIm)/dp2;
+      let sRe=0,sIm=0;
+      for (let j=0;j<n;j++){if(j===i)continue;const dR=zRe[i]-zRe[j],dI=zIm[i]-zIm[j],d2=dR**2+dI**2;if(d2<1e-28)continue;sRe+=dR/d2;sIm-=dI/d2;}
+      const dR=1-(rRe*sRe-rIm*sIm),dI=-(rRe*sIm+rIm*sRe),d2=dR**2+dI**2;if(d2<1e-28)continue;
+      const wRe=(rRe*dR+rIm*dI)/d2,wIm=(rIm*dR-rRe*dI)/d2;
+      zRe[i]-=wRe;zIm[i]-=wIm;ms=Math.max(ms,wRe**2+wIm**2);
+    }
+    if(ms<1e-20)break;
+  }
+  return Array.from({length:n},(_,i)=>({re:zRe[i],im:zIm[i]}));
+}
+
+// ── Compute all depths, store raw eigs ───────────────────────────────────────
+async function computeAll(name, onProgress) {
+  const {matRe,matIm,sweptIdx} = buildSkeleton(name);
+  const allEigs = {};
+  const total = DEPTHS.length;
+
+  for (let di=0; di<total; di++) {
+    const d = DEPTHS[di];
+    const {u1,u2} = buildProjectionPlane(name, d);
+    const sampleSeed = (strToSeed(name) ^ (d*1299827)) >>> 0;
+    const rng = makeRng(sampleSeed);
+    const eigs = [];
+    const CHUNKS = Math.ceil(N_SAMPLES/CHUNK);
+    for (let c=0;c<CHUNKS;c++){
+      for (let s=0;s<CHUNK&&(c*CHUNK+s)<N_SAMPLES;s++){
+        const sv=rng()*2-1, tv=rng()*2-1;
+        const Re=matRe.slice(), Im=matIm.slice();
+        for (let k=0;k<d;k++){Re[sweptIdx[k]]=(sv*u1[k]+tv*u2[k])*R;Im[sweptIdx[k]]=0;}
+        for (const r of aberthEhrlich(charPoly5(Re,Im),MDIM)) eigs.push(r);
+      }
+      if (c%8===0){
+        onProgress(di/total + (c/CHUNKS)/total, d);
+        await new Promise(r=>setTimeout(r,0));
+      }
+    }
+    allEigs[d] = eigs;
+    onProgress((di+1)/total, d);
+  }
+  return allEigs;
+}
+
+// ── Render eigs to offscreen canvas, return ImageBitmap ──────────────────────
+let currentGamma = 0.95;
+const PX = 400;
+
+function eigsToImageData(eigs) {
+  const reVals=eigs.map(e=>e.re).filter(v=>isFinite(v)&&Math.abs(v)<1e4).sort((a,b)=>a-b);
+  const imVals=eigs.map(e=>e.im).filter(v=>isFinite(v)&&Math.abs(v)<1e4).sort((a,b)=>a-b);
+  const mnR=reVals[0]??-1, mxR=reVals[reVals.length-1]??1;
+  const mnI=imVals[0]??-1, mxI=imVals[imVals.length-1]??1;
+  const pad=16, span=Math.max(mxR-mnR||2,mxI-mnI||2)*1.06;
+  const cx=(mnR+mxR)/2, cy=(mnI+mxI)/2, scale=(PX-2*pad)/span;
+  const hits=new Uint32Array(PX*PX); let maxHits=0;
+  for (const e of eigs){
+    if(!isFinite(e.re)||!isFinite(e.im))continue;
+    const px=Math.floor(pad+(e.re-cx+span/2)*scale);
+    const py=Math.floor(pad+(span/2-(e.im-cy))*scale);
+    if(px<0||px>=PX||py<0||py>=PX)continue;
+    const idx=py*PX+px; hits[idx]++; if(hits[idx]>maxHits)maxHits=hits[idx];
+  }
+  if(!maxHits)return null;
+  const logMax=Math.log(maxHits+1);
+  const img=new ImageData(PX,PX);
+  const bgR=244,bgG=240,bgB=232,ir=10,ig=10,ib=10;
+  for (let i=0;i<PX*PX;i++){
+    const h=hits[i], t=h?Math.pow(Math.log(h+1)/logMax,currentGamma):0;
+    img.data[i*4+0]=Math.round(bgR+t*(ir-bgR));
+    img.data[i*4+1]=Math.round(bgG+t*(ig-bgG));
+    img.data[i*4+2]=Math.round(bgB+t*(ib-bgB));
+    img.data[i*4+3]=255;
+  }
+  return img;
+}
+
+function renderEigsToCanvas(canvas, eigs) {
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#f4f0e8'; ctx.fillRect(0,0,PX,PX);
+  const img=eigsToImageData(eigs);
+  if(img) ctx.putImageData(img,0,0);
+}
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let allEigs = null;
+let currentName = '';
+let currentView = 'gallery';
+let carouselIndex = 0;
+
+function onGamma(val) {
+  currentGamma = (parseInt(val)+45)/100;
+  document.getElementById('gammaVal').textContent = val;
+  if (!allEigs) return;
+  // Re-render all gallery canvases
+  if (currentView === 'gallery') {
+    for (const d of DEPTHS) {
+      const c=document.getElementById(`gc-${d}`);
+      if (c) renderEigsToCanvas(c, allEigs[d]);
+    }
+  } else {
+    renderEigsToCanvas(document.getElementById('carouselCanvas'), allEigs[DEPTHS[carouselIndex]]);
+  }
+}
+
+function setView(v) {
+  currentView = v;
+  document.getElementById('btnGallery').classList.toggle('active', v==='gallery');
+  document.getElementById('btnCarousel').classList.toggle('active', v==='carousel');
+  document.getElementById('galleryView').style.display = v==='gallery'?'grid':'none';
+  document.getElementById('carouselView').style.display = v==='carousel'?'flex':'none';
+  if (v==='carousel') renderCarousel();
+}
+
+function carouselStep(dir) {
+  const next = carouselIndex + dir;
+  if (next < 0 || next >= DEPTHS.length) return;
+  carouselIndex = next;
+  renderCarousel();
+}
+
+function renderCarousel() {
+  if (!allEigs) return;
+  const d = DEPTHS[carouselIndex];
+  renderEigsToCanvas(document.getElementById('carouselCanvas'), allEigs[d]);
+  document.getElementById('carouselLabel').textContent = `depth ${d}`;
+  document.getElementById('prevBtn').disabled = carouselIndex === 0;
+  document.getElementById('nextBtn').disabled = carouselIndex === DEPTHS.length-1;
+}
+
+function buildGallery() {
+  const gv = document.getElementById('galleryView');
+  gv.innerHTML = '';
+  for (const d of DEPTHS) {
+    const cell=document.createElement('div'); cell.className='cell';
+    cell.onclick = () => { carouselIndex=DEPTHS.indexOf(d); setView('carousel'); };
+    const canvas=document.createElement('canvas');
+    canvas.width=PX; canvas.height=PX; canvas.id=`gc-${d}`;
+    renderEigsToCanvas(canvas, allEigs[d]);
+    const lbl=document.createElement('div'); lbl.className='cell-label'; lbl.textContent=`depth ${d}`;
+    cell.appendChild(canvas); cell.appendChild(lbl); gv.appendChild(cell);
+  }
+}
+
+function show(id) {
+  ['inputScreen','loadingScreen','viewScreen'].forEach(s=>{
+    document.getElementById(s).style.display = s===id ? 'flex' : 'none';
+  });
+}
+
+function goBack() {
+  allEigs = null;
+  document.getElementById('nameInput').value = currentName;
+  show('inputScreen');
+}
+
+async function handleRun() {
+  const name = document.getElementById('nameInput').value.trim();
+  if (!name) return;
+  currentName = name;
+
+  show('loadingScreen');
+  document.getElementById('loadingName').textContent = name.toLowerCase();
+  document.getElementById('progressBar').style.width = '0%';
+  document.getElementById('progressText').textContent = 'depth 2 / 23';
+
+  allEigs = await computeAll(name, (pct, d) => {
+    document.getElementById('progressBar').style.width = Math.round(pct*100)+'%';
+    document.getElementById('progressText').textContent = `depth ${d} / 23`;
+  });
+
+  // Build views
+  carouselIndex = 0;
+  document.getElementById('topbarName').textContent = name.toLowerCase();
+  buildGallery();
+  setView('gallery');
+  document.getElementById('galleryView').style.display = 'grid';
+  show('viewScreen');
+}
+
+document.getElementById('nameInput').addEventListener('keydown', e=>{
+  if(e.key==='Enter') handleRun();
+});
+
+show('inputScreen');
+</script>
+</body>
+</html>

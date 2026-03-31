@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>eigenself//quote</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;1,300&family=Cormorant+Garamond:ital,wght@0,300;1,300&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --bg: #f4f0e8; --ink: #383b3e; --mid: #8a8880; --faint: #d8d6d0; }
+  html, body { height: 100%; background: var(--bg); color: var(--ink); font-family: 'DM Mono', monospace; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-height: 100vh; padding: 2rem; padding-top: 3.5rem; }
+  .header { position: fixed; top: 2rem; left: 2.5rem; font-family: 'Cormorant Garamond', serif; font-size: 0.85rem; font-style: italic; color: var(--mid); letter-spacing: 0.05em; }
+  .main { display: flex; flex-direction: column; align-items: center; gap: 1.8rem; width: 100%; max-width: min(600px, 92vw); }
+  .fields { display: flex; flex-direction: column; gap: 1.2rem; width: 100%; }
+  .field { display: flex; flex-direction: column; gap: 0.4rem; width: 100%; }
+  .field-label { font-size: 0.62rem; color: var(--mid); letter-spacing: 0.1em; }
+  .field input, .field textarea {
+    width: 100%; background: transparent; border: none; border-bottom: 1px solid var(--ink);
+    outline: none; font-family: 'Cormorant Garamond', serif; font-size: 1.05rem; font-style: italic;
+    color: var(--ink); letter-spacing: 0.02em; padding-bottom: 0.35rem;
+  }
+  .field textarea { resize: none; line-height: 1.5; min-height: 2rem; overflow: hidden; }
+  .field input::placeholder, .field textarea::placeholder { color: var(--faint); }
+  .controls { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+  .run-btn {
+    background: none; border: 1px solid var(--ink); color: var(--ink);
+    font-family: 'DM Mono', monospace; font-size: 0.65rem; letter-spacing: 0.1em;
+    padding: 0.3rem 0.9rem; cursor: pointer; transition: background 0.15s, color 0.15s;
+  }
+  .run-btn:hover { background: var(--ink); color: var(--bg); }
+  .run-btn:disabled { border-color: var(--faint); color: var(--faint); cursor: default; background: none; }
+  .progress { font-size: 0.6rem; color: var(--mid); letter-spacing: 0.06em; min-width: 3rem; }
+  .canvas-wrap { width: min(520px, 90vw); height: min(520px, 90vw); }
+  canvas { display: block; width: 100%; height: 100%; }
+  .meta { width: 100%; display: flex; flex-direction: column; gap: 0.4rem; }
+  .meta-line { font-size: 0.58rem; color: var(--mid); letter-spacing: 0.05em; line-height: 1.7; }
+  .meta-line span.hi { color: var(--ink); }
+  .status { font-size: 0.65rem; color: var(--mid); letter-spacing: 0.08em; text-align: center; width: 100%; min-height: 1rem; }
+  .status.error { color: #8b3a3a; }
+  .gamma-row { display: flex; align-items: center; gap: 0.8rem; width: 100%; }
+  .gamma-label { font-size: 0.6rem; color: var(--mid); letter-spacing: 0.08em; white-space: nowrap; }
+  .gamma-val { font-size: 0.6rem; color: var(--ink); letter-spacing: 0.06em; min-width: 2.5rem; text-align: right; }
+  input[type=range] { flex: 1; -webkit-appearance: none; appearance: none; height: 1px; background: var(--faint); outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="header">eigenself//quote</div>
+<div class="main">
+
+  <div class="fields">
+    <div class="field">
+      <div class="field-label">name → skeleton seed</div>
+      <input type="text" id="nameInput" placeholder="alice" autocomplete="off" spellcheck="false" />
+    </div>
+    <div class="field">
+      <div class="field-label">quote → projection plane</div>
+      <textarea id="quoteInput" rows="2" placeholder="to be or not to be"></textarea>
+    </div>
+  </div>
+
+  <div class="controls">
+    <span class="progress" id="progress"></span>
+    <button class="run-btn" id="runBtn" onclick="handleRun()">generate</button>
+  </div>
+
+  <div class="canvas-wrap">
+    <canvas id="canvas" width="1040" height="1040"></canvas>
+  </div>
+
+  <div class="caption" id="caption" style="width:min(520px,90vw);text-align:center;display:none;flex-direction:column;gap:0.3rem;">
+    <div id="captionQuote" style="font-family:'Cormorant Garamond',serif;font-size:1rem;font-style:italic;color:var(--ink);letter-spacing:0.02em;line-height:1.5;"></div>
+    <div id="captionName" style="font-size:0.62rem;color:var(--mid);letter-spacing:0.12em;"></div>
+  </div>
+
+  <div class="meta">
+    <div class="meta-line" id="metaSkeleton"></div>
+    <div class="meta-line" id="metaPlane"></div>
+  </div>
+
+  <div class="gamma-row">
+    <span class="gamma-label">contrast →</span>
+    <input type="range" id="gammaSlider" min="0.05" max="1.0" step="0.05" value="0.25" oninput="onGamma(this.value)">
+    <span class="gamma-val" id="gammaVal">0.25</span>
+  </div>
+
+  <div class="status" id="status">enter a name and a quote, then generate</div>
+</div>
+
+<script>
+// ── Jina ──────────────────────────────────────────────────────────────────────
+const JINA_KEY = 'jina_f11f580e47de42a2b72c7ce9e2daa2bfdeHrQ7Sk45YUqW8sGS-jfAf5Ndpz';
+const embCache = {};
+async function getEmbedding(text) {
+  const key = text.trim().toLowerCase();
+  if (embCache[key]) return embCache[key];
+  const resp = await fetch('https://api.jina.ai/v1/embeddings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${JINA_KEY}` },
+    body: JSON.stringify({ model: 'jina-embeddings-v3', task: 'retrieval.query', normalized: true, input: [text] })
+  });
+  if (!resp.ok) throw new Error(`Jina ${resp.status}`);
+  const json = await resp.json();
+  embCache[key] = json.data[0].embedding;
+  return embCache[key];
+}
+
+// ── RNG (mulberry32) ──────────────────────────────────────────────────────────
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s |= 0; s = s + 0x6D2B79F5 | 0;
+    let t = Math.imul(s ^ s >>> 15, 1 | s);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function strToSeed(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+// ── Conradi population ────────────────────────────────────────────────────────
+const POPULATION = [[0,0],[0,-1],[0,1],[1,0],[0.5,0],[-1,0],[-0.5,0],[0,0.5],[0,-0.5]];
+const POP_SIZE = POPULATION.length;
+const MDIM = 5;
+
+// ── Parameter space ───────────────────────────────────────────────────────────
+// P = 2 free entries + K_SOFT "soft-fixed" entries swept together = P_DIM total
+// The quote embedding defines a 2D plane in ℝ^P_DIM.
+// We sample points on that plane and use them as the parameter vector.
+const K_SOFT = 4;   // additional entries swept alongside free params
+const P_DIM  = 2 + K_SOFT; // = 6-dimensional parameter space
+const R = 20;       // sweep radius
+
+// ── Name → skeleton ───────────────────────────────────────────────────────────
+// Returns: fixed 5×5 complex matrix skeleton + which P_DIM entries are swept
+function buildSkeleton(name) {
+  const seed = strToSeed(name.trim().toLowerCase());
+  const rng  = makeRng(seed);
+
+  const matRe = new Float64Array(MDIM * MDIM);
+  const matIm = new Float64Array(MDIM * MDIM);
+
+  for (let i = 0; i < MDIM * MDIM; i++) {
+    const p = Math.floor(rng() * POP_SIZE);
+    matRe[i] = POPULATION[p][0];
+    matIm[i] = POPULATION[p][1];
+  }
+
+  // Pick P_DIM distinct entries as the swept parameter entries
+  // First 2 are "free" (can be anything), next K_SOFT are "soft-fixed"
+  const order = Array.from({length: MDIM*MDIM}, (_,i) => i);
+  // Shuffle via rng
+  for (let i = order.length-1; i > 0; i--) {
+    const j = Math.floor(rng() * (i+1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const sweptIdx = order.slice(0, P_DIM);
+
+  return { matRe, matIm, sweptIdx };
+}
+
+// ── Quote embedding → 2D projection plane in ℝ^P_DIM ─────────────────────────
+// Uses first P_DIM dims of Jina embedding to construct two orthonormal basis
+// vectors u1, u2 spanning the projection plane via Gram-Schmidt.
+function embToPlane(emb) {
+  // Take first P_DIM values as raw direction vector v1
+  const v1 = new Float64Array(P_DIM);
+  for (let i = 0; i < P_DIM; i++) v1[i] = emb[i];
+
+  // Normalize v1
+  let norm1 = 0;
+  for (let i = 0; i < P_DIM; i++) norm1 += v1[i]*v1[i];
+  norm1 = Math.sqrt(norm1);
+  if (norm1 < 1e-10) { v1[0]=1; norm1=1; }
+  for (let i = 0; i < P_DIM; i++) v1[i] /= norm1;
+
+  // Take next P_DIM values as raw direction for v2
+  const v2raw = new Float64Array(P_DIM);
+  for (let i = 0; i < P_DIM; i++) v2raw[i] = emb[P_DIM + i] || emb[i % emb.length];
+
+  // Gram-Schmidt: subtract v1 component from v2raw
+  let dot = 0;
+  for (let i = 0; i < P_DIM; i++) dot += v2raw[i]*v1[i];
+  const v2 = new Float64Array(P_DIM);
+  for (let i = 0; i < P_DIM; i++) v2[i] = v2raw[i] - dot*v1[i];
+  let norm2 = 0;
+  for (let i = 0; i < P_DIM; i++) norm2 += v2[i]*v2[i];
+  norm2 = Math.sqrt(norm2);
+  if (norm2 < 1e-10) {
+    // v2raw was parallel to v1 — pick a canonical fallback
+    v2[0] = -v1[1]; v2[1] = v1[0];
+    for (let i = 2; i < P_DIM; i++) v2[i] = 0;
+    norm2 = Math.sqrt(v2[0]*v2[0]+v2[1]*v2[1]);
+    if (norm2 < 1e-10) { v2[1]=1; norm2=1; }
+  }
+  for (let i = 0; i < P_DIM; i++) v2[i] /= norm2;
+
+  return { u1: v1, u2: v2 };
+}
+
+// ── Sample a point on the 2D plane → parameter vector in ℝ^P_DIM ─────────────
+// s, t ∈ [-1, 1] (we scale by R inside the matrix build)
+function planePoint(u1, u2, s, t) {
+  const p = new Float64Array(P_DIM);
+  for (let i = 0; i < P_DIM; i++) p[i] = s*u1[i] + t*u2[i];
+  return p;
+}
+
+// ── Build matrix from skeleton + parameter vector ─────────────────────────────
+function buildMatrix(matRe, matIm, sweptIdx, params) {
+  // params is a Float64Array of length P_DIM, values in [-1,1]
+  // Scale to [-R, R] and insert into swept positions
+  const Re = matRe.slice(), Im = matIm.slice();
+  for (let k = 0; k < P_DIM; k++) {
+    Re[sweptIdx[k]] = params[k] * R;
+    Im[sweptIdx[k]] = 0; // rect sampling: real-valued params
+  }
+  return { Re, Im };
+}
+
+// ── Faddeev-LeVerrier characteristic polynomial (5×5) ─────────────────────────
+function charPoly5(Re, Im) {
+  const n = 5;
+  let MRe = Re.slice(), MIm = Im.slice();
+  const c = Array.from({length:n}, ()=>[0,0]);
+  for (let k = 1; k <= n; k++) {
+    let trRe=0, trIm=0;
+    for (let i=0;i<n;i++){trRe+=MRe[i*n+i];trIm+=MIm[i*n+i];}
+    c[n-k][0]=-trRe/k; c[n-k][1]=-trIm/k;
+    if (k===n) break;
+    const BRe=MRe.slice(), BIm=MIm.slice();
+    for (let i=0;i<n;i++){BRe[i*n+i]+=c[n-k][0];BIm[i*n+i]+=c[n-k][1];}
+    const NRe=new Float64Array(n*n), NIm=new Float64Array(n*n);
+    for (let i=0;i<n;i++) for (let j=0;j<n;j++) {
+      let re=0,im=0;
+      for (let l=0;l<n;l++){
+        re+=Re[i*n+l]*BRe[l*n+j]-Im[i*n+l]*BIm[l*n+j];
+        im+=Re[i*n+l]*BIm[l*n+j]+Im[i*n+l]*BRe[l*n+j];
+      }
+      NRe[i*n+j]=re; NIm[i*n+j]=im;
+    }
+    MRe=NRe; MIm=NIm;
+  }
+  return c;
+}
+
+// ── Aberth-Ehrlich root finder ─────────────────────────────────────────────────
+function evalPoly(c, n, zRe, zIm) {
+  let re=1,im=0;
+  for (let k=n-1;k>=0;k--){
+    const nr=re*zRe-im*zIm+c[k][0];
+    const ni=re*zIm+im*zRe+c[k][1];
+    re=nr; im=ni;
+  }
+  return [re,im];
+}
+
+function aberthEhrlich(c, n, maxIter=15) {
+  const mag = Math.pow(Math.sqrt(c[0][0]**2+c[0][1]**2)+1e-10, 1/n)+1;
+  const zRe=new Float64Array(n), zIm=new Float64Array(n);
+  for (let k=0;k<n;k++){
+    const th=(2*Math.PI*k/n)+0.37;
+    zRe[k]=mag*Math.cos(th); zIm[k]=mag*Math.sin(th);
+  }
+  for (let iter=0;iter<maxIter;iter++){
+    let maxStep=0;
+    for (let i=0;i<n;i++){
+      const [pRe,pIm]=evalPoly(c,n,zRe[i],zIm[i]);
+      // p'(z) via Horner
+      let dpRe=n,dpIm=0;
+      for (let k=n-1;k>=1;k--){
+        const nr=dpRe*zRe[i]-dpIm*zIm[i]+k*c[k][0];
+        const ni=dpRe*zIm[i]+dpIm*zRe[i]+k*c[k][1];
+        dpRe=nr; dpIm=ni;
+      }
+      const dp2=dpRe*dpRe+dpIm*dpIm;
+      if (dp2<1e-28) continue;
+      const ratRe=(pRe*dpRe+pIm*dpIm)/dp2;
+      const ratIm=(pIm*dpRe-pRe*dpIm)/dp2;
+      let sumRe=0,sumIm=0;
+      for (let j=0;j<n;j++){
+        if (j===i) continue;
+        const dRe=zRe[i]-zRe[j], dIm=zIm[i]-zIm[j];
+        const d2=dRe*dRe+dIm*dIm;
+        if (d2<1e-28) continue;
+        sumRe+=dRe/d2; sumIm-=dIm/d2;
+      }
+      const denRe=1-(ratRe*sumRe-ratIm*sumIm);
+      const denIm=-(ratRe*sumIm+ratIm*sumRe);
+      const den2=denRe*denRe+denIm*denIm;
+      if (den2<1e-28) continue;
+      const wRe=(ratRe*denRe+ratIm*denIm)/den2;
+      const wIm=(ratIm*denRe-ratRe*denIm)/den2;
+      zRe[i]-=wRe; zIm[i]-=wIm;
+      maxStep=Math.max(maxStep,wRe*wRe+wIm*wIm);
+    }
+    if (maxStep<1e-20) break;
+  }
+  const roots=[];
+  for (let i=0;i<n;i++) roots.push({re:zRe[i],im:zIm[i]});
+  return roots;
+}
+
+// ── Main pipeline ──────────────────────────────────────────────────────────────
+const N_SAMPLES = 500000;
+const CHUNK     = 5000;
+
+async function pipeline(name, quote) {
+  // 1. Name → skeleton (pure RNG, no API)
+  const { matRe, matIm, sweptIdx } = buildSkeleton(name);
+
+  // 2. Quote → Jina embedding → projection plane
+  setStatus('embedding quote…');
+  const emb = await getEmbedding(quote);
+  const { u1, u2 } = embToPlane(emb);
+
+  // 3. Sweep: sample (s,t) uniformly in the unit disk on the 2D plane,
+  //    map to parameter vector, build matrix, compute eigenvalues
+  setStatus('computing…');
+
+  // Seed sampling RNG from both name and quote for full determinism
+  const sampleSeed = (strToSeed(name) ^ strToSeed(quote)) >>> 0;
+  const rng = makeRng(sampleSeed);
+
+  const eigs = [];
+  const CHUNKS = Math.ceil(N_SAMPLES / CHUNK);
+
+  for (let c = 0; c < CHUNKS; c++) {
+    for (let s = 0; s < CHUNK && (c*CHUNK+s) < N_SAMPLES; s++) {
+      // Sample uniformly in [-1,1]² (rect, matching Conradi)
+      const sv = rng()*2 - 1;
+      const tv = rng()*2 - 1;
+      const params = planePoint(u1, u2, sv, tv);
+      const { Re, Im } = buildMatrix(matRe, matIm, sweptIdx, params);
+      const poly  = charPoly5(Re, Im);
+      const roots = aberthEhrlich(poly, MDIM);
+      for (const r of roots) eigs.push(r);
+    }
+    if (c % 10 === 0) {
+      document.getElementById('progress').textContent = Math.round(c/CHUNKS*100)+'%';
+      await new Promise(r => setTimeout(r,0));
+    }
+  }
+  document.getElementById('progress').textContent = '';
+
+  return {
+    eigs,
+    u1, u2,
+    sweptIdx,
+    matRe, matIm
+  };
+}
+
+// ── Rendering ─────────────────────────────────────────────────────────────────
+const canvas = document.getElementById('canvas');
+const ctx    = canvas.getContext('2d');
+const PX = 1040;
+let currentGamma = 0.25;
+
+function onGamma(val) {
+  currentGamma = parseFloat(val);
+  document.getElementById('gammaVal').textContent = currentGamma.toFixed(2);
+  if (curResult) drawEigenfish(curResult.eigs, '#0a0a0a');
+}
+
+function drawBg() { ctx.fillStyle='#f4f0e8'; ctx.fillRect(0,0,PX,PX); }
+
+function drawEigenfish(eigs, color) {
+  drawBg();
+  if (!eigs||!eigs.length) return;
+
+  // Bounds — clip outliers beyond 3× median absolute deviation
+  const reVals = eigs.map(e=>e.re).filter(v=>isFinite(v)&&Math.abs(v)<1e4).sort((a,b)=>a-b);
+  const imVals = eigs.map(e=>e.im).filter(v=>isFinite(v)&&Math.abs(v)<1e4).sort((a,b)=>a-b);
+  if (!reVals.length) return;
+  const medRe = reVals[Math.floor(reVals.length/2)];
+  const medIm = imVals[Math.floor(imVals.length/2)];
+  const madRe = reVals.map(v=>Math.abs(v-medRe)).sort((a,b)=>a-b)[Math.floor(reVals.length/2)];
+  const madIm = imVals.map(v=>Math.abs(v-medIm)).sort((a,b)=>a-b)[Math.floor(imVals.length/2)];
+  const clip = 5;
+  const mnR=medRe-clip*madRe, mxR=medRe+clip*madRe;
+  const mnI=medIm-clip*madIm, mxI=medIm+clip*madIm;
+
+  const pad  = 60;
+  const range = Math.max(mxR-mnR||2, mxI-mnI||2) * 1.1;
+  const cx = (mnR+mxR)/2, cy = (mnI+mxI)/2;
+
+  // Hit buffer
+  const hits = new Uint32Array(PX*PX);
+  let maxHits = 0;
+
+  for (const e of eigs) {
+    if (!isFinite(e.re)||!isFinite(e.im)) continue;
+    if (e.re<mnR||e.re>mxR||e.im<mnI||e.im>mxI) continue;
+    const px = Math.floor(pad + ((e.re-cx)/range + 0.5)*(PX-2*pad));
+    const py = Math.floor(pad + (0.5 - (e.im-cy)/range)*(PX-2*pad));
+    if (px<0||px>=PX||py<0||py>=PX) continue;
+    const idx = py*PX+px;
+    hits[idx]++;
+    if (hits[idx]>maxHits) maxHits=hits[idx];
+  }
+  if (!maxHits) return;
+
+  const ir=parseInt(color.slice(1,3),16);
+  const ig=parseInt(color.slice(3,5),16);
+  const ib=parseInt(color.slice(5,7),16);
+  const bgR=244,bgG=240,bgB=232;
+
+  const img = ctx.createImageData(PX,PX);
+  for (let i=0;i<PX*PX;i++) {
+    const h=hits[i];
+    const t = h ? Math.pow(h/maxHits, currentGamma) : 0;
+    img.data[i*4+0]=Math.round(bgR+t*(ir-bgR));
+    img.data[i*4+1]=Math.round(bgG+t*(ig-bgG));
+    img.data[i*4+2]=Math.round(bgB+t*(ib-bgB));
+    img.data[i*4+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+}
+
+// ── State & UI ────────────────────────────────────────────────────────────────
+let curResult = null;
+const setStatus=(msg,err=false)=>{
+  const el=document.getElementById('status');
+  el.textContent=msg; el.className='status'+(err?' error':'');
+};
+
+async function handleRun() {
+  const name  = document.getElementById('nameInput').value.trim();
+  const quote = document.getElementById('quoteInput').value.trim();
+  if (!name||!quote) { setStatus('need both a name and a quote', true); return; }
+
+  const btn=document.getElementById('runBtn');
+  btn.disabled=true;
+  drawBg();
+  document.getElementById('metaSkeleton').textContent='';
+  document.getElementById('metaPlane').textContent='';
+
+  try {
+    const result = await pipeline(name, quote);
+    curResult = result;
+    drawEigenfish(result.eigs, '#0a0a0a');
+
+    // Caption
+    const cap = document.getElementById('caption');
+    cap.style.display = 'flex';
+    document.getElementById('captionQuote').textContent = '\u201c' + quote + '\u201d';
+
+    // Meta display
+    const u1str = Array.from(result.u1).map(v=>v.toFixed(2)).join(', ');
+    const u2str = Array.from(result.u2).map(v=>v.toFixed(2)).join(', ');
+    document.getElementById('metaSkeleton').innerHTML =
+      `skeleton name: <span class="hi">${name}</span> · swept entries: <span class="hi">${result.sweptIdx.join(', ')}</span>`;
+    document.getElementById('metaPlane').innerHTML =
+      `u₁: [${u1str}] · u₂: [${u2str}]`;
+    setStatus('');
+  } catch(e) {
+    setStatus(e.message, true);
+    console.error(e);
+  }
+  btn.disabled=false;
+}
+
+// Auto-resize textarea
+const ta=document.getElementById('quoteInput');
+ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px';});
+
+// Enter on name field moves to quote; enter on quote triggers generate
+document.getElementById('nameInput').addEventListener('keydown',e=>{
+  if (e.key==='Enter'){e.preventDefault();document.getElementById('quoteInput').focus();}
+});
+ta.addEventListener('keydown',e=>{
+  if (e.key==='Enter'&&!e.shiftKey){e.preventDefault();handleRun();}
+});
+
+drawBg();
+</script>
+</body>
+</html>
